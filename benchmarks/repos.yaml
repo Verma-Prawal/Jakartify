@@ -1,0 +1,26 @@
+# Benchmark set for Jakartify.
+#
+# Each entry is a Maven project that builds and passes its own tests on Java 8.
+# The benchmark migrates it with every provider listed under `providers` and records:
+#   compiles?  original test classes passing?  legacy findings before/after?  LLM tokens?  time?
+#
+# Adding external repositories (aim for 5-10 in total):
+#   - small (< 15k lines), single-module Maven, Java 8, JUnit 4 tests that pass today
+#   - check the original first: `mvn -B test` on Java 8 must be green, or the result means nothing
+#   - pin `ref` to a tag or commit so results are reproducible
+#   - record the licence; only use permissively licensed code in a public write-up
+
+providers: [rules, anthropic]
+max_repairs: 3
+
+repos:
+  - name: bank-ledger
+    sample: bank-ledger
+  - name: inventory-service
+    sample: inventory-service
+  - name: order-routing
+    sample: order-routing
+
+  # - name: <short-name>
+  #   git: https://github.com/<owner>/<repo>
+  #   ref: <tag-or-commit>
