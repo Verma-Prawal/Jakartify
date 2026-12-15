@@ -1,0 +1,5 @@
+# Normalise line endings in the repository; shell scripts and Docker files must stay LF.
+* text=auto eol=lf
+*.zip binary
+*.png binary
+*.jpg binary
