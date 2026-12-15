@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Jakartify: multi-agent migration of Java 8 Maven projects to Spring Boot 3 on Java 21, verified by the project's own tests.">
+  <meta name="color-scheme" content="dark light">
+  <title>Jakartify · Java 8 to Spring Boot 3, verified</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="theme.js"></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="backdrop" aria-hidden="true"></div>
+  <svg class="visually-hidden" aria-hidden="true" focusable="false"><defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c6cff"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs></svg>
+
+  <header class="nav">
+    <a class="brand" href="#/" aria-label="Jakartify home">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <defs>
+          <linearGradient id="bm" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#7c6cff"/><stop offset="1" stop-color="#22d3ee"/>
+          </linearGradient>
+        </defs>
+        <rect width="32" height="32" rx="9" fill="url(#bm)"/>
+        <path d="M9 19.5c0 2.5 2 4.5 4.5 4.5S18 22 18 19.5V8" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M20 13l4-4m0 0h-3.2M24 9v3.2" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="brand-name">Jakartify</span>
+      <span class="brand-badge">Java 8 → Spring Boot 3</span>
+    </a>
+    <div class="nav-right">
+      <span id="health" class="health" title="Server status"><span class="dot"></span><span class="health-text">Connecting…</span></span>
+      <a class="icon-btn" href="/docs" target="_blank" rel="noopener" title="Interactive API docs" aria-label="API docs" data-icon="code"></a>
+      <button id="theme-toggle" class="icon-btn" type="button" title="Toggle light / dark theme" aria-label="Toggle theme" data-icon="theme"></button>
+    </div>
+  </header>
+
+  <main id="main" class="shell">
+    <!-- ================================================================ sidebar -->
+    <aside class="side">
+      <section class="card new-card" aria-labelledby="new-title">
+        <div class="card-h">
+          <h2 id="new-title">New migration</h2>
+          <span class="kbd-hint" title="Keyboard shortcut"><kbd>Ctrl</kbd><kbd>Enter</kbd></span>
+        </div>
+
+        <form id="job-form" novalidate>
+          <div class="seg" role="tablist" aria-label="Project source">
+            <button type="button" role="tab" class="seg-btn active" data-tab="sample" aria-selected="true" data-icon="box">Sample</button>
+            <button type="button" role="tab" class="seg-btn" data-tab="upload" aria-selected="false" data-icon="upload">Upload</button>
+            <button type="button" role="tab" class="seg-btn" data-tab="git" aria-selected="false" data-icon="git">Git</button>
+          </div>
+
+          <div class="tab-panel" data-panel="sample">
+            <div id="sample-list" class="choices" role="radiogroup" aria-label="Bundled legacy project">
+              <div class="skeleton h56"></div><div class="skeleton h56"></div><div class="skeleton h56"></div>
+            </div>
+          </div>
+
+          <div class="tab-panel" data-panel="upload" hidden>
+            <label class="drop" id="drop" for="file">
+              <span class="drop-icon" data-icon="upload"></span>
+              <span class="drop-title" id="drop-title">Drop a Maven project .zip</span>
+              <span class="drop-sub" id="drop-sub">or click to browse · max 20 MB · must contain pom.xml</span>
+              <input id="file" name="file" type="file" accept=".zip,application/zip" class="visually-hidden">
+            </label>
+          </div>
+
+          <div class="tab-panel" data-panel="git" hidden>
+            <label class="field-label" for="git_url">Public repository URL</label>
+            <div class="input-wrap">
+              <span class="input-icon" data-icon="git"></span>
+              <input id="git_url" name="git_url" type="url" placeholder="https://github.com/owner/repo" autocomplete="off" spellcheck="false">
+              <span id="git-check" class="input-state" aria-hidden="true"></span>
+            </div>
+            <p class="hint">GitHub or GitLab, public, single-module Maven. Cloned shallow with prompts disabled.</p>
+          </div>
+
+          <p class="field-label">Translator</p>
+          <div id="provider-list" class="choices compact" role="radiogroup" aria-label="Translator">
+            <div class="skeleton h44"></div><div class="skeleton h44"></div>
+          </div>
+
+          <details class="advanced">
+            <summary><span data-icon="sliders"></span>Advanced options</summary>
+            <div class="adv-body">
+              <div class="range-row">
+                <label class="field-label" for="max_repairs">Repair attempts</label>
+                <output id="repairs-out" for="max_repairs">3</output>
+              </div>
+              <input id="max_repairs" name="max_repairs" type="range" min="0" max="5" step="1" value="3">
+              <p class="hint">Upper bound on verify → repair rounds. Keeps cost and latency predictable.</p>
+
+              <label class="switch">
+                <input id="generate_tests" name="generate_tests" type="checkbox" checked>
+                <span class="track"><span class="thumb"></span></span>
+                <span>Generate JUnit 5 tests for untested classes</span>
+              </label>
+
+              <div id="api-key-wrap" hidden>
+                <label class="field-label" for="api_key">Server API key</label>
+                <input id="api_key" type="password" autocomplete="off" placeholder="Required by this server for LLM providers">
+              </div>
+            </div>
+          </details>
+
+          <p id="form-error" class="form-error" role="alert" aria-live="assertive"></p>
+          <button id="submit" type="submit" class="btn primary block">
+            <span class="spinner" aria-hidden="true"></span>
+            <span class="btn-label">Start migration</span>
+          </button>
+        </form>
+      </section>
+
+      <section class="card jobs-card" aria-labelledby="jobs-title">
+        <div class="card-h">
+          <h2 id="jobs-title">Recent migrations</h2>
+          <button id="refresh" type="button" class="icon-btn sm" title="Refresh" aria-label="Refresh jobs" data-icon="refresh"></button>
+        </div>
+        <div class="input-wrap sm">
+          <span class="input-icon" data-icon="search"></span>
+          <input id="job-search" type="search" placeholder="Filter by name, provider or outcome" aria-label="Filter jobs">
+        </div>
+        <ul id="jobs" class="job-list" aria-live="polite"></ul>
+      </section>
+    </aside>
+
+    <!-- ================================================================ content -->
+    <section class="content" id="detail" aria-live="polite">
+
+      <!-- ---------------------------------------------- welcome -->
+      <div id="welcome" class="view">
+        <section class="hero">
+          <p class="eyebrow"><span class="pulse-dot"></span>Multi-agent · LangGraph · Verified in a sandbox</p>
+          <h1>Modernise legacy Java.<br><span class="grad">Prove nothing broke.</span></h1>
+          <p class="lead">Jakartify migrates Java 8 Maven projects to Spring Boot 3 on Java 21. Deterministic rules do the mechanical work, LLM agents handle the judgement calls, and every result is compiled and checked against the project's own tests.</p>
+          <div class="hero-cta">
+            <button id="cta-start" type="button" class="btn primary"><span class="btn-label">Try a sample migration</span></button>
+            <a class="btn ghost" href="/docs" target="_blank" rel="noopener">Explore the API</a>
+          </div>
+          <div class="stats" id="stats">
+            <div class="stat"><span class="stat-v" id="stat-jobs">–</span><span class="stat-l">migrations run</span></div>
+            <div class="stat"><span class="stat-v" id="stat-success">–</span><span class="stat-l">completed</span></div>
+            <div class="stat"><span class="stat-v" id="stat-running">–</span><span class="stat-l">running now</span></div>
+            <div class="stat"><span class="stat-v" id="stat-providers">–</span><span class="stat-l">translators ready</span></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-h">
+            <h2>The agent pipeline</h2>
+            <span class="legend"><span class="chip ghost-chip">deterministic</span><span class="chip llm-chip">LLM</span></span>
+          </div>
+          <ol id="hero-pipeline" class="pipeline"></ol>
+        </section>
+
+        <section class="features">
+          <article class="feature">
+            <span class="feature-icon" data-icon="bolt"></span>
+            <h3>Rules before LLM</h3>
+            <p>javax → jakarta, JUnit 4 → 5 and other mechanical rewrites are free, reproducible and never hallucinate.</p>
+          </article>
+          <article class="feature">
+            <span class="feature-icon" data-icon="shield"></span>
+            <h3>Untrusted model output</h3>
+            <p>Every reply must parse, keep its package and types, and never drop a test or assertion, or it is rejected.</p>
+          </article>
+          <article class="feature">
+            <span class="feature-icon" data-icon="flask"></span>
+            <h3>Proven by tests</h3>
+            <p>Builds run in an isolated sandbox with no network. Failures go to a repair agent, within a fixed budget.</p>
+          </article>
+        </section>
+      </div>
+
+      <!-- ---------------------------------------------- job -->
+      <div id="job" class="view" hidden>
+        <section class="card job-head">
+          <div class="job-title-row">
+            <div class="job-title-wrap">
+              <p class="crumb"><a href="#/">Migrations</a><span>/</span><span id="job-kind"></span></p>
+              <h2 id="job-title" class="job-title"></h2>
+              <div id="job-chips" class="chips"></div>
+            </div>
+            <div class="job-actions">
+              <span id="job-status" class="badge"></span>
+              <button id="copy-link" type="button" class="icon-btn" title="Copy link to this migration" aria-label="Copy link" data-icon="link"></button>
+              <button id="rerun" type="button" class="btn ghost sm" hidden><span data-icon="refresh"></span><span class="btn-label">Run again</span></button>
+              <a id="download" class="btn primary sm" href="#" hidden><span data-icon="download"></span><span class="btn-label">Download project</span></a>
+            </div>
+          </div>
+          <ol id="stages" class="stepper" aria-label="Pipeline progress"></ol>
+          <div class="live-line">
+            <span id="live-icon" class="live-icon"></span>
+            <span id="live-msg" class="live-msg"></span>
+            <span id="elapsed" class="elapsed" title="Elapsed time"></span>
+          </div>
+          <p id="job-error" class="form-error"></p>
+        </section>
+
+        <div class="tabs" role="tablist" aria-label="Migration details">
+          <button type="button" role="tab" class="tab active" data-view="overview" aria-selected="true">Overview</button>
+          <button type="button" role="tab" class="tab" data-view="files" aria-selected="false">Files &amp; diffs <span id="count-files" class="count"></span></button>
+          <button type="button" role="tab" class="tab" data-view="log" aria-selected="false">Agent log <span id="count-events" class="count"></span></button>
+          <button type="button" role="tab" class="tab" data-view="build" aria-selected="false">Build output <span id="count-problems" class="count bad"></span></button>
+        </div>
+
+        <!-- overview -->
+        <div class="tab-view" data-view="overview">
+          <div id="report-pending" class="card pending">
+            <div class="pending-orbit" aria-hidden="true"><span></span><span></span><span></span></div>
+            <div>
+              <h3>Agents at work</h3>
+              <p class="muted">The report appears here when the pipeline finishes. Follow along in the agent log.</p>
+            </div>
+          </div>
+          <div id="report" hidden>
+            <div id="outcome" class="outcome"></div>
+            <div id="kpis" class="kpis"></div>
+            <div class="grid2">
+              <section class="card">
+                <div class="card-h"><h3>Legacy patterns by category</h3><span class="legend"><span class="key before"></span>before<span class="key after"></span>after</span></div>
+                <div id="categories" class="cat-chart"></div>
+              </section>
+              <section class="card">
+                <div class="card-h"><h3>Verification attempts</h3></div>
+                <ol id="attempts" class="attempts"></ol>
+                <div class="card-h mt"><h3>LLM calls by agent</h3></div>
+                <div id="agents-usage" class="bars"></div>
+              </section>
+            </div>
+          </div>
+        </div>
+
+        <!-- files -->
+        <div class="tab-view" data-view="files" hidden>
+          <div class="files-layout">
+            <section class="card file-pane">
+              <div class="input-wrap sm">
+                <span class="input-icon" data-icon="search"></span>
+                <input id="file-search" type="search" placeholder="Filter files  ( / )" aria-label="Filter files">
+              </div>
+              <div class="filter-chips" role="radiogroup" aria-label="File filter">
+                <button type="button" class="fchip active" data-filter="changed">Changed</button>
+                <button type="button" class="fchip" data-filter="llm">LLM</button>
+                <button type="button" class="fchip" data-filter="attention">Needs review</button>
+                <button type="button" class="fchip" data-filter="all">All</button>
+              </div>
+              <ul id="files" class="file-list"></ul>
+            </section>
+            <section class="card diff-pane">
+              <div class="diff-toolbar">
+                <div class="diff-title-wrap">
+                  <span id="diff-title" class="diff-title">Select a file to see what changed</span>
+                  <span id="diff-stats" class="diff-stats"></span>
+                </div>
+                <div class="seg sm" role="radiogroup" aria-label="Diff layout">
+                  <button type="button" class="seg-btn active" data-layout="split">Split</button>
+                  <button type="button" class="seg-btn" data-layout="unified">Unified</button>
+                </div>
+              </div>
+              <div id="diff-notes" class="diff-notes" hidden></div>
+              <div id="diff" class="diff">
+                <div class="diff-empty"><span data-icon="diff"></span><p>Pick a file on the left. Rules, LLM edits and repairs are shown line by line.</p></div>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <!-- log -->
+        <div class="tab-view" data-view="log" hidden>
+          <section class="card">
+            <div class="card-h">
+              <h3>Agent log</h3>
+              <div class="filter-chips" role="radiogroup" aria-label="Log level">
+                <button type="button" class="fchip active" data-level="all">All</button>
+                <button type="button" class="fchip" data-level="warn">Warnings</button>
+                <button type="button" class="fchip" data-level="error">Errors</button>
+              </div>
+            </div>
+            <ol id="events" class="timeline"></ol>
+          </section>
+        </div>
+
+        <!-- build -->
+        <div class="tab-view" data-view="build" hidden>
+          <section id="problems" class="card" hidden>
+            <div class="card-h"><h3>Build problems</h3></div>
+            <ul id="problem-list" class="problems"></ul>
+          </section>
+          <section class="card">
+            <div class="card-h"><h3>Build log (tail)</h3><button id="copy-log" type="button" class="icon-btn sm" title="Copy log" aria-label="Copy build log" data-icon="copy"></button></div>
+            <pre id="build-log" class="terminal">No build output yet.</pre>
+          </section>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Jakartify · rules + LLM agents + sandboxed verification</span>
+    <span class="footer-links"><a href="/docs" target="_blank" rel="noopener">API</a><a href="/api/health" target="_blank" rel="noopener">Health</a><a href="/metrics" target="_blank" rel="noopener">Metrics</a></span>
+  </footer>
+
+  <div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
+</body>
+</html>
