@@ -1,0 +1,179 @@
+"""Generates the Spring Boot 3 build (pom.xml) and application entry point.
+
+Deterministic: build files are where LLM mistakes are most expensive (one wrong
+coordinate fails every module), so they are produced from a template plus
+dependency mapping, and only the Java sources go through the LLM.
+"""
+
+from __future__ import annotations
+
+import re
+from xml.sax.saxutils import escape
+
+from .analyzer import MavenInfo
+
+# groupIds whose versions Spring Boot manages, or that Boot replaces outright
+_DROP_GROUPS = {
+    "org.springframework",
+    "javax.servlet",
+    "javax.validation",
+    "javax.persistence",
+    "javax.annotation",
+}
+_DROP_ARTIFACTS = {
+    ("junit", "junit"),
+    ("org.hamcrest", "hamcrest-core"),
+    ("org.hamcrest", "hamcrest-all"),
+    # javax-era implementations superseded by the Jakarta versions the starters bring in
+    ("org.hibernate", "hibernate-validator"),
+    ("org.hibernate.validator", "hibernate-validator"),
+    ("org.hibernate", "hibernate-core"),
+    ("org.hibernate", "hibernate-entitymanager"),
+    ("org.glassfish", "javax.el"),
+    ("org.glassfish", "jakarta.el"),
+    ("org.mockito", "mockito-all"),
+}
+_BOOT_MANAGED = {
+    ("com.h2database", "h2"),
+    ("org.postgresql", "postgresql"),
+    ("com.mysql", "mysql-connector-j"),
+    ("com.fasterxml.jackson.core", "jackson-databind"),
+    ("org.slf4j", "slf4j-api"),
+    ("ch.qos.logback", "logback-classic"),
+    ("org.mockito", "mockito-core"),
+    ("org.assertj", "assertj-core"),
+    ("org.hamcrest", "hamcrest"),
+}
+
+_FEATURES: list[tuple[str, re.Pattern[str]]] = [
+    ("web", re.compile(r"\b(jakarta\.servlet|org\.springframework\.web)\b")),
+    ("jpa", re.compile(r"\b(jakarta\.persistence|org\.springframework\.data\.jpa)\b")),
+    ("validation", re.compile(r"\bjakarta\.validation\b")),
+    ("jdbc", re.compile(r"\b(org\.springframework\.jdbc|javax\.sql\.DataSource|java\.sql\.)")),
+    ("jaxb", re.compile(r"\bjakarta\.xml\.bind\b")),
+    ("junit4", re.compile(r"\bimport\s+(static\s+)?org\.junit\.(?!jupiter)")),
+]
+
+
+def detect_features(sources: dict[str, str]) -> set[str]:
+    found: set[str] = set()
+    for code in sources.values():
+        for name, rx in _FEATURES:
+            if name not in found and rx.search(code):
+                found.add(name)
+    return found
+
+
+def _dep(group: str, artifact: str, version: str = "", scope: str = "") -> str:
+    lines = [
+        "        <dependency>",
+        f"            <groupId>{escape(group)}</groupId>",
+        f"            <artifactId>{escape(artifact)}</artifactId>",
+    ]
+    if version:
+        lines.append(f"            <version>{escape(version)}</version>")
+    if scope:
+        lines.append(f"            <scope>{escape(scope)}</scope>")
+    lines.append("        </dependency>")
+    return "\n".join(lines)
+
+
+def build_pom(info: MavenInfo, features: set[str], boot_version: str, java_version: str) -> str:
+    deps: list[str] = [_dep("org.springframework.boot", "spring-boot-starter")]
+    if "web" in features:
+        deps.append(_dep("org.springframework.boot", "spring-boot-starter-web"))
+    if "jpa" in features:
+        deps.append(_dep("org.springframework.boot", "spring-boot-starter-data-jpa"))
+    if "jdbc" in features and "jpa" not in features:
+        deps.append(_dep("org.springframework.boot", "spring-boot-starter-jdbc"))
+    if "validation" in features:
+        deps.append(_dep("org.springframework.boot", "spring-boot-starter-validation"))
+    if "jaxb" in features:
+        deps.append(_dep("jakarta.xml.bind", "jakarta.xml.bind-api"))
+        deps.append(_dep("org.glassfish.jaxb", "jaxb-runtime", scope="runtime"))
+
+    seen = {("org.springframework.boot", "spring-boot-starter")}
+    for d in info.dependencies:
+        g, a = d.get("groupId", ""), d.get("artifactId", "")
+        if not g or not a or (g, a) in seen:
+            continue
+        if g in _DROP_GROUPS or (g, a) in _DROP_ARTIFACTS or g.startswith("javax."):
+            continue
+        version = "" if (g, a) in _BOOT_MANAGED else d.get("version", "")
+        if version.startswith("${"):
+            version = ""  # property from the old pom that no longer exists
+        deps.append(_dep(g, a, version, d.get("scope", "")))
+        seen.add((g, a))
+
+    deps.append(_dep("org.springframework.boot", "spring-boot-starter-test", scope="test"))
+    if "junit4" in features:
+        # Safety net: tests the agents could not convert still run on the JUnit Platform.
+        deps.append(_dep("junit", "junit", "4.13.2", "test"))
+        deps.append(_dep("org.junit.vintage", "junit-vintage-engine", scope="test"))
+
+    name = info.name or info.artifact_id
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <!-- Generated by Jakartify: migrated from Java {escape(info.java_version or "8")} to Spring Boot {escape(boot_version)} / Java {escape(java_version)} -->
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>{escape(boot_version)}</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>{escape(info.group_id)}</groupId>
+    <artifactId>{escape(info.artifact_id)}</artifactId>
+    <version>{escape(info.version)}</version>
+    <name>{escape(name)}</name>
+
+    <properties>
+        <java.version>{escape(java_version)}</java.version>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+
+    <dependencies>
+{chr(10).join(deps)}
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>
+"""
+
+
+def base_package(packages: list[str]) -> str:
+    pkgs = [p.split(".") for p in packages if p]
+    if not pkgs:
+        return ""
+    prefix = pkgs[0]
+    for parts in pkgs[1:]:
+        i = 0
+        while i < min(len(prefix), len(parts)) and prefix[i] == parts[i]:
+            i += 1
+        prefix = prefix[:i]
+    return ".".join(prefix)
+
+
+def application_class(package: str) -> str:
+    pkg_line = f"package {package};\n\n" if package else ""
+    return (
+        f"{pkg_line}import org.springframework.boot.SpringApplication;\n"
+        "import org.springframework.boot.autoconfigure.SpringBootApplication;\n\n"
+        "/** Spring Boot entry point added by Jakartify during migration. */\n"
+        "@SpringBootApplication\n"
+        "public class Application {\n\n"
+        "    public static void main(String[] args) {\n"
+        "        SpringApplication.run(Application.class, args);\n"
+        "    }\n"
+        "}\n"
+    )
