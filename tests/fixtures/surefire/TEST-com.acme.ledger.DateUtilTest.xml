@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.acme.ledger.DateUtilTest" time="0.021" tests="3" errors="0" skipped="0" failures="0">
+  <testcase name="formatsAndParsesRoundTrip" classname="com.acme.ledger.DateUtilTest" time="0.004"/>
+  <testcase name="rejectsInvalidDate" classname="com.acme.ledger.DateUtilTest" time="0.001"/>
+  <testcase name="startOfMonthIsFirstDay" classname="com.acme.ledger.DateUtilTest" time="0.001"/>
+</testsuite>

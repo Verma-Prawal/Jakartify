@@ -1,0 +1,15 @@
+[INFO] Scanning for projects...
+[INFO] --- maven-compiler-plugin:3.13.0:compile (default-compile) @ bank-ledger ---
+[INFO] Compiling 7 source files with javac [debug release 21] to target/classes
+[INFO] -------------------------------------------------------------
+[ERROR] COMPILATION ERROR :
+[INFO] -------------------------------------------------------------
+[ERROR] /work/src/main/java/com/acme/ledger/Account.java:[42,16] cannot find symbol
+  symbol:   class Date
+  location: class com.acme.ledger.Account
+[ERROR] /work/src/main/java/com/acme/ledger/LedgerService.java:[30,9] incompatible types: java.time.LocalDate cannot be converted to java.util.Date
+[ERROR] /work/src/main/java/com/acme/ledger/Account.java:[42,16] cannot find symbol
+  symbol:   class Date
+  location: class com.acme.ledger.Account
+[INFO] 2 errors
+[INFO] BUILD FAILURE

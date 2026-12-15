@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.acme.ledger.LedgerServiceTest" time="0.040" tests="2" errors="0" skipped="0" failures="1">
+  <testcase name="cannotOpenDuplicateAccount" classname="com.acme.ledger.LedgerServiceTest" time="0.002"/>
+  <testcase name="transferMovesMoneyBetweenAccounts" classname="com.acme.ledger.LedgerServiceTest" time="0.010">
+    <failure message="expected: &lt;3500&gt; but was: &lt;5000&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: expected: &lt;3500&gt; but was: &lt;5000&gt;</failure>
+  </testcase>
+</testsuite>
