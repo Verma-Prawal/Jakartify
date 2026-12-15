@@ -1,0 +1,60 @@
+# Alert rules. They show under Status -> Rules / Alerts in Prometheus (http://localhost:9090/alerts).
+# Wire up Alertmanager (Slack, email, PagerDuty) to get notified; see docs/MONITORING.md.
+groups:
+  - name: jakartify
+    rules:
+      - alert: JakartifyDown
+        expr: up{job="jakartify"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Jakartify API is not answering Prometheus scrapes
+          description: "{{ $labels.instance }} has been down for more than 1 minute."
+
+      - alert: JakartifyHighErrorRate
+        expr: |
+          sum(rate(jakartify_http_requests_total{status=~"5.."}[5m]))
+            / clamp_min(sum(rate(jakartify_http_requests_total[5m])), 1e-9) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: More than 5% of API requests return 5xx
+
+      - alert: JakartifySlowApi
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(jakartify_http_request_duration_seconds_bucket{route=~"/api/.*"}[5m]))) > 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: API p95 latency above 1 s for 10 minutes
+
+      - alert: JakartifyJobsFailing
+        expr: |
+          sum(increase(jakartify_jobs_finished_total{status="failed"}[30m]))
+            / clamp_min(sum(increase(jakartify_jobs_finished_total[30m])), 1) > 0.5
+          and sum(increase(jakartify_jobs_finished_total[30m])) >= 4
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: More than half of migration jobs failed in the last 30 minutes
+
+      - alert: JakartifyQueueBacklog
+        expr: jakartify_jobs_queued > 2 * jakartify_worker_threads
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Job queue is backing up; add workers or replicas
+
+      - alert: JakartifyLlmErrors
+        expr: sum(increase(jakartify_llm_calls_total{result="error"}[15m])) > 5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: LLM provider calls are failing (rate limit, auth or outage)

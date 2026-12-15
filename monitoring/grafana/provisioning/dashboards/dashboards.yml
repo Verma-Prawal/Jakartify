@@ -1,0 +1,11 @@
+apiVersion: 1
+providers:
+  - name: Jakartify
+    folder: Jakartify
+    type: file
+    disableDeletion: true
+    allowUiUpdates: true
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/dashboards
+      foldersFromFilesStructure: false
