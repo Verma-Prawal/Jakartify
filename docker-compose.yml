@@ -1,0 +1,100 @@
+# One command brings up the app plus its monitoring stack:
+#
+#   docker compose up --build -d
+#
+#   Jakartify UI + API   http://localhost:8000
+#   Grafana dashboards    http://localhost:3000   (dashboard "Jakartify - Migration Pipeline")
+#   Prometheus            http://localhost:9090
+#
+# Only the app is required. To run it alone:  docker compose up --build app
+# Copy .env.example to .env to add LLM keys; without it the app runs in free rules-only mode.
+# Works with Docker Compose v2.0+ (no newer-only syntax).
+
+name: jakartify
+
+services:
+  app:
+    build: .
+    image: jakartify:latest
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    # Values come from .env if present (Compose reads it automatically); every one has a safe default.
+    environment:
+      SANDBOX: local          # Maven runs inside this container, which is the isolation boundary
+      METRICS_ENABLED: "true"
+      LLM_PROVIDER: ${LLM_PROVIDER:-rules}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-sonnet-5-5}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      SPRING_BOOT_VERSION: ${SPRING_BOOT_VERSION:-3.5.0}
+      TARGET_JAVA_VERSION: ${TARGET_JAVA_VERSION:-21}
+      SANDBOX_TIMEOUT_S: ${SANDBOX_TIMEOUT_S:-600}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-20}
+      MAX_REPAIRS: ${MAX_REPAIRS:-3}
+      WORKER_THREADS: ${WORKER_THREADS:-2}
+      APP_API_KEY: ${APP_API_KEY:-}
+    volumes:
+      - jakartify-data:/data
+      - maven-repo:/home/app/.m2   # keep downloaded dependencies across rebuilds
+    mem_limit: 2g
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks: [jakartify]
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --web.enable-lifecycle          # POST /-/reload after editing the config
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    depends_on:
+      app:
+        condition: service_started
+    restart: unless-stopped
+    networks: [jakartify]
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      # Read-only anonymous access so the dashboard opens without a login on localhost.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/jakartify.json
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+    networks: [jakartify]
+
+networks:
+  jakartify:
+
+volumes:
+  jakartify-data:
+  maven-repo:
+  prometheus-data:
+  grafana-data:
