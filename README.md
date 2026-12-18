@@ -2,8 +2,6 @@
 
 **A multi-agent pipeline that migrates legacy Java 8 Maven projects to Spring Boot 3 on Java 21, and proves each migration by running the project's own tests in a sandbox.**
 
-| Docs | [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Requirements and how each is checked](docs/REQUIREMENTS.md) · [Model approach and evaluation](docs/MODEL_AND_EVALUATION.md) · [Deploy](docs/DEPLOY.md) · [Monitoring](docs/MONITORING.md) · [Future scope](#future-scope-scalability-and-production-readiness) |
-
 **Contents:** [Problem](#the-problem) · [Features](#features) · [Running the application](#running-the-application) · [Using the app](#using-the-app) · [Architecture](#architecture) · [Model approach and evaluation](#model-approach-and-evaluation) · [Testing](#testing) · [Configuration](#configuration) · [Security](#security) · [Future scope](#future-scope-scalability-and-production-readiness)
 
 ---
@@ -34,6 +32,12 @@ The output is a migrated project plus a report: does it compile, do the original
 - Benchmark harness that compares providers across repositories, with a rules-only baseline as the control group
 - 99 automated tests with 95% coverage, run offline in seconds
 - One-command Docker Compose stack with **Prometheus metrics and a provisioned Grafana dashboard**: API latency, job throughput, per-agent stage timings, LLM token spend, sandbox results and migration quality
+
+## Documentation Links
+
+- 📄 **Frontend:** [Frontend Documentation](https://docs.google.com/document/d/1qWBJ-y5woEBm2Jp18dh_fLxHaAiZIUEBaFb_y5U54jo/edit?tab=t.0)
+- ⚙️ **Backend:** [Backend API Documentation](https://docs.google.com/document/d/1x30ZgsW7jEvhOEGYIZ7097_Ar-AH8J1eWLRAgY_Hre4/edit?tab=t.0)
+- 🗺️ **System Diagrams:** [Architecture & Flow Diagrams](https://docs.google.com/document/d/1sF8XlajeM1Dazs8FQVHxZ8gTkEpgGb8W8D7Zoy0vWO8/edit?tab=t.0)
 
 ## Running the application
 
